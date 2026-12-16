@@ -4,9 +4,7 @@ import {
   Mail,
   Phone,
   MapPin,
-  Globe,
   Link,
-  Code2,
 } from 'lucide-react'
 
 import type { ResumeData } from '../types/resume'
@@ -24,7 +22,6 @@ function CorporateTemplate({
     experience,
     education,
     skills,
-    projects,
     certifications,
     languages,
     references,
@@ -32,342 +29,222 @@ function CorporateTemplate({
 
   return (
     <div
-      id="resume-preview"
-      className="mx-auto min-h-[1123px] w-full max-w-[794px] bg-white text-slate-900"
+      className="mx-auto min-h-[1123px] w-full max-w-[794px] bg-white px-12 py-12 text-slate-900"
     >
-      {/* CORPORATE HEADER */}
-      <header className="border-b-4 border-slate-800 bg-slate-50 px-12 py-9">
-        <div className="flex items-start justify-between gap-8">
-          <div>
-            <h1 className="text-3xl font-bold uppercase tracking-wide">
-              {personal.fullName || 'YOUR NAME'}
+      <header className="border-b-4 border-slate-800 pb-8">
+        <div className="flex items-start gap-8">
+          {personal.photo && (
+            <div className="shrink-0">
+              <img
+                src={personal.photo}
+                alt="Profile"
+                className="w-24 h-24 rounded-full object-cover border border-slate-200"
+              />
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <h1 className="text-4xl font-bold tracking-tight">
+              {personal.fullName || 'Your Name'}
             </h1>
-
-            <p className="mt-2 text-base font-semibold uppercase tracking-wider text-slate-600">
-              {personal.jobTitle || 'PROFESSIONAL TITLE'}
+            <p className="mt-2 text-lg font-medium text-slate-600">
+              {personal.jobTitle || 'Professional Title'}
             </p>
-          </div>
-
-          <div className="text-right text-xs text-slate-500">
-            {personal.email && (
-              <p className="flex items-center justify-end gap-1.5">
-                <Mail size={12} />
-                {personal.email}
-              </p>
-            )}
-
-            {personal.phone && (
-              <p className="mt-1 flex items-center justify-end gap-1.5">
-                <Phone size={12} />
-                {personal.phone}
-              </p>
-            )}
-
-            {personal.location && (
-              <p className="mt-1 flex items-center justify-end gap-1.5">
-                <MapPin size={12} />
-                {personal.location}
-              </p>
-            )}
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-slate-500">
+              {personal.email && (
+                <ContactItem icon={<Mail size={12} />} value={personal.email} />
+              )}
+              {personal.phone && (
+                <ContactItem icon={<Phone size={12} />} value={personal.phone} />
+              )}
+              {personal.location && (
+                <ContactItem icon={<MapPin size={12} />} value={personal.location} />
+              )}
+              {personal.linkedin && (
+                <ContactItem icon={<Link size={12} />} value={personal.linkedin} />
+              )}
+            </div>
           </div>
         </div>
-
-        {(personal.website ||
-          personal.linkedin ||
-          personal.github) && (
-          <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-200 pt-4 text-xs text-slate-500">
-            {personal.website && (
-              <span className="flex items-center gap-1.5">
-                <Globe size={12} />
-                {personal.website}
-              </span>
-            )}
-
-            {personal.linkedin && (
-              <span className="flex items-center gap-1.5">
-                <Link size={12} />
-                {personal.linkedin}
-              </span>
-            )}
-
-            {personal.github && (
-              <span className="flex items-center gap-1.5">
-                <Code2 size={12} />
-                {personal.github}
-              </span>
-            )}
-          </div>
-        )}
       </header>
-
-      <main className="px-12 py-9">
-
-        {/* SUMMARY */}
+      <div className="px-2 py-10">
         {summary && (
-          <CorporateSection title="Professional Summary">
-            <p className="text-sm leading-6 text-slate-600">
+          <CorpSection title="Professional Summary">
+            <p className="text-sm leading-6 text-slate-600 max-w-3xl">
               {summary}
             </p>
-          </CorporateSection>
+          </CorpSection>
         )}
-
-        {/* EXPERIENCE */}
         {experience.length > 0 && (
-          <CorporateSection title="Professional Experience">
-            <div className="space-y-6">
+          <CorpSection title="Professional Experience">
+            <div className="space-y-8">
               {experience.map((item) => (
-                <div key={item.id}>
-                  <div className="grid grid-cols-[1fr_auto] gap-6">
-                    <div>
+                <div key={item.id} data-pdf-entry>
+                  <div className="flex justify-between gap-4">
+                    <div className="flex-1 min-w-0">
                       <h3 className="text-sm font-bold text-slate-900">
                         {item.position}
                       </h3>
-
-                      <p className="mt-1 text-sm font-semibold text-slate-600">
+                      <p className="mt-0.5 text-sm text-slate-600">
                         {item.company}
                       </p>
-
                       {item.location && (
-                        <p className="mt-1 text-xs text-slate-400">
+                        <p className="mt-0.5 text-xs text-slate-500">
                           {item.location}
                         </p>
                       )}
                     </div>
-
-                    <p className="text-right text-xs font-medium text-slate-500">
+                    <p className="shrink-0 text-xs text-slate-500">
                       {item.startDate}
                       {item.startDate && ' – '}
-                      {item.current
-                        ? 'Present'
-                        : item.endDate}
+                      {item.current ? 'Present' : item.endDate}
                     </p>
                   </div>
-
                   {item.description && (
-                    <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">
+                    <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
                       {item.description}
                     </p>
                   )}
                 </div>
               ))}
             </div>
-          </CorporateSection>
+          </CorpSection>
         )}
-
-        {/* EDUCATION */}
         {education.length > 0 && (
-          <CorporateSection title="Education">
-            <div className="space-y-5">
+          <CorpSection title="Education">
+            <div className="space-y-7">
               {education.map((item) => (
-                <div
-                  key={item.id}
-                  className="grid grid-cols-[1fr_auto] gap-6"
-                >
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {item.degree}
-                    </h3>
-
-                    <p className="mt-1 text-sm font-semibold text-slate-600">
-                      {item.institution}
+                <div key={item.id} data-pdf-entry>
+                  <div className="flex justify-between gap-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {item.degree}
+                      </h3>
+                      <p className="mt-0.5 text-sm text-slate-600">
+                        {item.institution}
+                      </p>
+                      {item.field && (
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {item.field}
+                        </p>
+                      )}
+                    </div>
+                    <p className="shrink-0 text-xs text-slate-500">
+                      {item.startDate}
+                      {item.startDate && ' – '}
+                      {item.endDate}
                     </p>
-
-                    {item.field && (
-                      <p className="mt-1 text-xs text-slate-500">
-                        {item.field}
-                      </p>
-                    )}
-
-                    {item.location && (
-                      <p className="mt-1 text-xs text-slate-400">
-                        {item.location}
-                      </p>
-                    )}
                   </div>
-
-                  <p className="text-right text-xs text-slate-500">
-                    {item.startDate}
-                    {item.startDate && ' – '}
-                    {item.endDate}
-                  </p>
                 </div>
               ))}
             </div>
-          </CorporateSection>
+          </CorpSection>
         )}
-
-        {/* SKILLS */}
         {skills.length > 0 && (
-          <CorporateSection title="Core Competencies">
-            <div className="grid grid-cols-2 gap-x-12 gap-y-3">
+          <CorpSection title="Core Skills">
+            <div className="grid grid-cols-2 gap-x-8 gap-y-3">
               {skills.map((skill) => (
-                <div
-                  key={skill.id}
-                  className="flex items-center justify-between border-b border-slate-100 pb-2"
-                >
-                  <span className="text-sm font-medium text-slate-700">
+                <div key={skill.id}>
+                  <span className="text-sm text-slate-700">
                     {skill.name}
                   </span>
-
                   {skill.level && (
-                    <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                    <span className="text-[10px] text-slate-400">
                       {skill.level}
                     </span>
                   )}
                 </div>
               ))}
             </div>
-          </CorporateSection>
+          </CorpSection>
         )}
-
-        {/* PROJECTS */}
-        {projects.length > 0 && (
-          <CorporateSection title="Selected Projects">
-            <div className="space-y-5">
-              {projects.map((project) => (
-                <div
-                  key={project.id}
-                  className="border-b border-slate-100 pb-5 last:border-0"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {project.name}
-                    </h3>
-
-                    {project.link && (
-                      <span className="text-xs text-slate-500">
-                        {project.link}
-                      </span>
-                    )}
-                  </div>
-
-                  {project.description && (
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
-                      {project.description}
-                    </p>
-                  )}
-
-                  {project.technologies.length > 0 && (
-                    <p className="mt-2 text-xs font-medium text-slate-500">
-                      Technologies: {project.technologies.join(', ')}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CorporateSection>
-        )}
-
-        {/* CERTIFICATIONS */}
         {certifications.length > 0 && (
-          <CorporateSection title="Certifications">
-            <div className="grid grid-cols-2 gap-x-10 gap-y-4">
-              {certifications.map((certification) => (
-                <div key={certification.id}>
+          <CorpSection title="Certifications">
+            <div className="space-y-4">
+              {certifications.map((cert) => (
+                <div key={cert.id} data-pdf-entry>
                   <h3 className="text-sm font-bold text-slate-900">
-                    {certification.name}
+                    {cert.name}
                   </h3>
-
-                  <p className="mt-1 text-xs text-slate-500">
-                    {certification.issuer}
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {cert.issuer}
+                    {cert.date && ` · ${cert.date}`}
                   </p>
-
-                  {certification.date && (
-                    <p className="mt-1 text-xs text-slate-400">
-                      {certification.date}
-                    </p>
-                  )}
-
-                  {certification.link && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      {certification.link}
-                    </p>
-                  )}
                 </div>
               ))}
             </div>
-          </CorporateSection>
+          </CorpSection>
         )}
-
-        {/* LANGUAGES */}
         {languages.length > 0 && (
-          <CorporateSection title="Languages">
-            <div className="grid grid-cols-3 gap-5">
-              {languages.map((language) => (
-                <div key={language.id}>
-                  <p className="text-sm font-semibold text-slate-700">
-                    {language.name}
-                  </p>
-
-                  <p className="mt-1 text-xs text-slate-500">
-                    {language.level}
-                  </p>
+          <CorpSection title="Languages">
+            <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+              {languages.map((lang) => (
+                <div key={lang.id}>
+                  <p className="text-sm text-slate-700">{lang.name}</p>
+                  <p className="text-xs text-slate-500">{lang.level}</p>
                 </div>
               ))}
             </div>
-          </CorporateSection>
+          </CorpSection>
         )}
-
-        {/* REFERENCES */}
         {references.length > 0 && (
-          <CorporateSection title="Professional References">
+          <CorpSection title="References">
             <div className="grid grid-cols-2 gap-x-10 gap-y-6">
-              {references.map((reference) => (
-                <div key={reference.id}>
+              {references.map((ref) => (
+                <div key={ref.id} data-pdf-entry>
                   <h3 className="text-sm font-bold text-slate-900">
-                    {reference.name}
+                    {ref.name}
                   </h3>
-
-                  {reference.position && (
-                    <p className="mt-1 text-xs font-medium text-slate-600">
-                      {reference.position}
+                  {ref.position && (
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      {ref.position}, {ref.company}
                     </p>
                   )}
-
-                  {reference.company && (
-                    <p className="text-xs text-slate-500">
-                      {reference.company}
-                    </p>
-                  )}
-
-                  {reference.email && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      {reference.email}
-                    </p>
-                  )}
-
-                  {reference.phone && (
-                    <p className="text-xs text-slate-500">
-                      {reference.phone}
-                    </p>
-                  )}
+                  <p className="text-xs text-slate-500">
+                    {ref.email} · {ref.phone}
+                  </p>
                 </div>
               ))}
             </div>
-          </CorporateSection>
+          </CorpSection>
         )}
-      </main>
+      </div>
     </div>
   )
 }
 
-interface CorporateSectionProps {
+interface CorpSectionProps {
   title: string
   children: ReactNode
 }
 
-function CorporateSection({
+function CorpSection({
   title,
   children,
-}: CorporateSectionProps) {
+}: CorpSectionProps) {
   return (
-    <section className="mb-8">
-      <h2 className="mb-4 border-b-2 border-slate-800 pb-2 text-xs font-bold uppercase tracking-[0.18em] text-slate-800">
+    <section className="mb-10" data-pdf-section>
+      <h2 className="mb-5 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-700" data-pdf-section-title>
         {title}
       </h2>
-
       {children}
     </section>
+  )
+}
+
+interface ContactItemProps {
+  icon: ReactNode
+  value: string
+}
+
+function ContactItem({
+  icon,
+  value,
+}: ContactItemProps) {
+  return (
+    <span className="flex items-center gap-2">
+      {icon}
+      {value}
+    </span>
   )
 }
 

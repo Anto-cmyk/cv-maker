@@ -2,19 +2,19 @@
 
 * {
   box-sizing: border-box;
-  }
+}
 
 html {
-scroll-behavior: smooth;
+  scroll-behavior: smooth;
 }
 
 body {
-margin: 0;
-min-width: 320px;
-font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-sans-serif;
-background: #f8fafc;
-color: #0f172a;
+  margin: 0;
+  min-width: 320px;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+  sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
 }
 
 /* =========================================
@@ -22,45 +22,53 @@ RESUME PRINT / PDF
 ========================================= */
 
 @page {
-size: A4;
-margin: 0;
+  size: A4;
+  margin: 0;
 }
 
 @media print {
-html,
-body {
-width: 210mm;
-min-width: 210mm;
-margin: 0;
-padding: 0;
-background: #ffffff;
-}
+  html,
+  body {
+    width: 210mm;
+    min-width: 210mm;
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+  }
 
-body {
--webkit-print-color-adjust: exact;
-print-color-adjust: exact;
-}
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 
-#root {
-width: 210mm;
-margin: 0;
-padding: 0;
-}
+  #root {
+    width: 210mm;
+    margin: 0;
+    padding: 0;
+  }
 
-#resume-preview {
-width: 210mm !important;
-max-width: 210mm !important;
-min-width: 210mm !important;
-min-height: 297mm;
-margin: 0 !important;
-padding: 0 !important;
-background: #ffffff !important;
-box-shadow: none !important;
-}
+  #resume-preview {
+    width: 210mm !important;
+    max-width: 210mm !important;
+    min-width: 210mm !important;
+    min-height: 297mm;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    overflow: visible;
+  }
 
-.no-print {
-display: none !important;
-}
+  .no-print {
+    display: none !important;
+  }
+
+  /* Hide UI chrome during print */
+  header,
+  .no-print,
+  [data-no-print] {
+    display: none !important;
+  }
 }
 
 /* =========================================
@@ -68,23 +76,23 @@ RESUME CONTENT PAGINATION
 ========================================= */
 
 .resume-section {
-break-inside: auto;
-page-break-inside: auto;
+  break-inside: auto;
+  page-break-inside: auto;
 }
 
 .resume-section-title {
-break-after: avoid;
-page-break-after: avoid;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .resume-entry {
-break-inside: avoid;
-page-break-inside: avoid;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .resume-entry-title {
-break-after: avoid;
-page-break-after: avoid;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 /* =========================================
@@ -92,32 +100,33 @@ PRINT SAFETY
 ========================================= */
 
 @media print {
-.resume-section {
-break-inside: auto;
-page-break-inside: auto;
-}
+  .resume-section {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
 
-.resume-section-title {
-break-after: avoid;
-page-break-after: avoid;
-}
+  .resume-section-title {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
 
-.resume-entry {
-break-inside: avoid;
-page-break-inside: avoid;
-}
+  .resume-entry {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 
-.resume-entry-title {
-break-after: avoid;
-page-break-after: avoid;
-}
+  .resume-entry-title {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
 
-img {
-max-width: 100%;
-}
+  img {
+    max-width: 100%;
+    height: auto;
+  }
 
-a {
-color: inherit;
-text-decoration: none;
-}
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
