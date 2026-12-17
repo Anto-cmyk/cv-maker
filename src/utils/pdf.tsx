@@ -88,24 +88,10 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
   const clone = source.cloneNode(true) as HTMLElement
 
   clone.id = 'resume-pdf-clone'
-  clone.removeAttribute('id') // avoid duplicate id on clone itself
   clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
 
-  // Position the clone visibly but fixed at top-left with A4 width.
-  // html2canvas renders what it can see; we keep it in-flow sized.
-  clone.style.position = 'absolute'
-  clone.style.left = '0'
-  clone.style.top = '0'
-  clone.style.width = '210mm' // A4 width
-  clone.style.maxWidth = '210mm'
-  clone.style.minWidth = '210mm'
-  clone.style.overflow = 'visible'
-  clone.style.backgroundColor = '#ffffff'
-  clone.style.color = '#000000'
-  clone.style.zIndex = '9999'
-
-  // Copy computed layout properties from source elements to the clone,
-  // but KEEP the Tailwind classes so grid/flex/responsive styles work.
+  // Copy computed visual properties from source elements to the clone,
+  // but EXCLUDE layout properties we set explicitly for A4 sizing below.
   const sourceElements = [
     source,
     ...Array.from(source.querySelectorAll<HTMLElement>('*')),
@@ -118,7 +104,6 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
 
   const properties = [
     'color',
-    'backgroundColor',
     'borderTopColor',
     'borderRightColor',
     'borderBottomColor',
@@ -134,14 +119,6 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
     'textAlign',
     'textTransform',
     'textDecoration',
-    'display',
-    'position',
-    'width',
-    'height',
-    'minWidth',
-    'maxWidth',
-    'minHeight',
-    'maxHeight',
     'paddingTop',
     'paddingRight',
     'paddingBottom',
@@ -150,16 +127,17 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
     'marginRight',
     'marginBottom',
     'marginLeft',
-    'gap',
-    'columnGap',
-    'rowGap',
-    'gridTemplateColumns',
-    'gridTemplateRows',
+    'display',
     'flexDirection',
     'flexWrap',
     'justifyContent',
     'alignItems',
     'alignContent',
+    'gap',
+    'columnGap',
+    'rowGap',
+    'gridTemplateColumns',
+    'gridTemplateRows',
     'borderTopWidth',
     'borderRightWidth',
     'borderBottomWidth',
@@ -171,7 +149,6 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
     'borderRadius',
     'boxSizing',
     'whiteSpace',
-    'overflow',
     'textOverflow',
   ] as const
 
@@ -204,6 +181,19 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
       }
     })
   })
+
+  // Set A4-critical styles AFTER computed styles so they cannot be overridden.
+  clone.style.position = 'absolute'
+  clone.style.left = '0'
+  clone.style.top = '0'
+  clone.style.width = '210mm'
+  clone.style.maxWidth = '210mm'
+  clone.style.minWidth = '210mm'
+  clone.style.height = 'auto'
+  clone.style.overflow = 'visible'
+  clone.style.backgroundColor = '#ffffff'
+  clone.style.color = '#000000'
+  clone.style.zIndex = '9999'
 
   document.body.appendChild(clone)
 
