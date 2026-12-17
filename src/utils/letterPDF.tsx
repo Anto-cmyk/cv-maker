@@ -10,7 +10,10 @@ interface DownloadLetterPDFOptions {
 const waitForFonts = async (): Promise<void> => {
   if (document.fonts && 'ready' in document.fonts) {
     try {
-      await document.fonts.ready
+      await Promise.race([
+        document.fonts.ready,
+        new Promise<void>((resolve) => setTimeout(resolve, 5000)),
+      ])
     } catch {
       // Fonts may not be ready; proceed anyway.
     }
@@ -33,8 +36,23 @@ const waitForImages = async (element: HTMLElement): Promise<void> => {
       }
 
       return new Promise<void>((resolve) => {
-        img.addEventListener('load', () => resolve(), { once: true })
-        img.addEventListener('error', () => resolve(), { once: true })
+        const timeout = setTimeout(resolve, 5000)
+        img.addEventListener(
+          'load',
+          () => {
+            clearTimeout(timeout)
+            resolve()
+          },
+          { once: true }
+        )
+        img.addEventListener(
+          'error',
+          () => {
+            clearTimeout(timeout)
+            resolve()
+          },
+          { once: true }
+        )
       })
     })
   )
@@ -43,16 +61,29 @@ const waitForImages = async (element: HTMLElement): Promise<void> => {
 const yieldToMain = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()))
 
+const withTimeout = (
+  promise: Promise<unknown>,
+  ms: number,
+  message: string
+): Promise<unknown> =>
+  Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(message)), ms)
+    ),
+  ])
+
 const createPdfClone = (source: HTMLElement): HTMLElement => {
   const clone = source.cloneNode(true) as HTMLElement
 
   clone.id = 'letter-pdf-clone'
   clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
 
-  // Position the clone off-screen so it does not cover the live UI.
-  clone.style.position = 'absolute'
-  clone.style.left = '-9999px'
+  // Keep the clone in the viewport so html2canvas can render it properly,
+  // but make it non-interactive so it does not block user actions.
+  clone.style.position = 'fixed'
   clone.style.top = '0'
+  clone.style.left = '0'
   clone.style.width = '210mm'
   clone.style.maxWidth = '210mm'
   clone.style.minWidth = '210mm'
@@ -156,13 +187,14 @@ export const downloadLetterPDF = async ({
   })
 
   // Wait for fonts and images before cloning.
-  await waitForFonts()
-  await waitForImages(preview)
+  await withTimeout(waitForFonts(), 5000, 'Font loading timed out')
+  await withTimeout(waitForImages(preview), 10000, 'Image loading timed out')
   await yieldToMain()
 
   let pdfClone: HTMLElement | null = null
 
   try {
+    console.log('Creating PDF clone...')
     pdfClone = createPdfClone(preview)
     injectPrintStyles(pdfClone)
 
@@ -197,10 +229,15 @@ export const downloadLetterPDF = async ({
       },
     }
 
-    await html2pdf()
-      .set(options)
-      .from(pdfClone)
-      .save()
+    console.log('Rendering PDF with html2pdf...')
+    await withTimeout(
+      html2pdf()
+        .set(options)
+        .from(pdfClone)
+        .save(),
+      30000,
+      'PDF rendering timed out'
+    )
 
     console.log('PDF generated successfully:', safeFilename)
   } catch (error) {
