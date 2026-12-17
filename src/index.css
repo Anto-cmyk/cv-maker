@@ -18,7 +18,7 @@ body {
 }
 
 /* =========================================
-RESUME PRINT / PDF
+RESUME / LETTER PRINT / PDF
 ========================================= */
 
 @page {
@@ -39,15 +39,26 @@ RESUME PRINT / PDF
   body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    overflow: hidden;
   }
 
   #root {
     width: 210mm;
     margin: 0;
     padding: 0;
+    overflow: hidden;
   }
 
-  #resume-preview {
+  body.printing header,
+  body.printing footer,
+  body.printing nav,
+  body.printing .no-print,
+  body.printing [data-no-print] {
+    display: none !important;
+  }
+
+  #resume-preview,
+  #letter-preview {
     width: 210mm !important;
     max-width: 210mm !important;
     min-width: 210mm !important;
@@ -57,67 +68,44 @@ RESUME PRINT / PDF
     background: #ffffff !important;
     box-shadow: none !important;
     overflow: visible;
-  }
-
-  .no-print {
-    display: none !important;
-  }
-
-  /* Hide UI chrome during print */
-  header,
-  .no-print,
-  [data-no-print] {
-    display: none !important;
-  }
-}
-
-/* =========================================
-RESUME CONTENT PAGINATION
-========================================= */
-
-.resume-section {
-  break-inside: auto;
-  page-break-inside: auto;
-}
-
-.resume-section-title {
-  break-after: avoid;
-  page-break-after: avoid;
-}
-
-.resume-entry {
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-
-.resume-entry-title {
-  break-after: avoid;
-  page-break-after: avoid;
-}
-
-/* =========================================
-PRINT SAFETY
-========================================= */
-
-@media print {
-  .resume-section {
     break-inside: auto;
-    page-break-inside: auto;
   }
 
-  .resume-section-title {
-    break-after: avoid;
-    page-break-after: avoid;
+  .resume-section,
+  .letter-section,
+  [data-pdf-section],
+  [data-letter-section] {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
   }
 
-  .resume-entry {
-    break-inside: avoid;
-    page-break-inside: avoid;
+  .resume-section-title,
+  .letter-section-title,
+  [data-pdf-section-title],
+  [data-letter-section-title] {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 
-  .resume-entry-title {
-    break-after: avoid;
-    page-break-after: avoid;
+  .resume-entry,
+  .letter-entry,
+  [data-pdf-entry],
+  [data-letter-entry] {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .resume-entry-title,
+  .letter-entry-title,
+  [data-pdf-entry-title],
+  [data-letter-entry-title] {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  p, li, h1, h2, h3, h4, h5, h6 {
+    orphans: 2;
+    widows: 2;
   }
 
   img {

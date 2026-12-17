@@ -1,5 +1,3 @@
-import html2canvas from 'html2canvas'
-import jsPDF from 'jspdf'
 import type { ResumeData } from '../types/resume'
 
 interface DownloadResumePDFOptions {
@@ -7,63 +5,6 @@ interface DownloadResumePDFOptions {
   selectedTemplate?: string
   fileName?: string
 }
-
-const waitForFonts = async (): Promise<void> => {
-  if (document.fonts && 'ready' in document.fonts) {
-    try {
-      await Promise.race([
-        document.fonts.ready,
-        new Promise<void>((resolve) => setTimeout(resolve, 5000)),
-      ])
-    } catch {
-      // Fonts may not be ready; proceed anyway.
-    }
-  }
-}
-
-const waitForImages = async (element: HTMLElement): Promise<void> => {
-  const images = Array.from(
-    element.querySelectorAll<HTMLImageElement>('img')
-  )
-
-  if (images.length === 0) {
-    return
-  }
-
-  await Promise.all(
-    images.map((img) => {
-      if (img.complete && img.naturalWidth !== 0) {
-        return Promise.resolve()
-      }
-
-      return new Promise<void>((resolve) => {
-        const timeout = setTimeout(resolve, 5000)
-        img.addEventListener(
-          'load',
-          () => {
-            clearTimeout(timeout)
-            resolve()
-          },
-          { once: true }
-        )
-        img.addEventListener(
-          'error',
-          () => {
-            clearTimeout(timeout)
-            resolve()
-          },
-          { once: true }
-        )
-      })
-    })
-  )
-}
-
-const yieldToMain = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => resolve()))
-
-const A4_WIDTH_MM = 210
-const A4_HEIGHT_MM = 297
 
 export const downloadResumePDF = async ({
   resume,
@@ -93,60 +34,20 @@ export const downloadResumePDF = async ({
     safeFilename += '.pdf'
   }
 
-  console.log('[PDF] Generating PDF:', { filename: safeFilename, template: selectedTemplate })
+  console.log('[PDF] Opening print dialog:', { filename: safeFilename, template: selectedTemplate })
 
-  await waitForFonts()
-  await waitForImages(preview)
-  await yieldToMain()
+  // Add printing class to hide non-essential UI during print
+  document.body.classList.add('printing')
 
-  try {
-    console.log('[PDF] Rendering to canvas...')
-    const canvas = await html2canvas(preview, {
-      scale: 1,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#ffffff',
-      logging: false,
-    })
+  // Store filename on body for potential use in print stylesheet
+  document.body.dataset.pdfFilename = safeFilename
 
-    if (!canvas || canvas.width === 0 || canvas.height === 0) {
-      throw new Error('html2canvas produced an empty canvas')
-    }
+  // Trigger browser print dialog - user can "Save as PDF"
+  window.print()
 
-    console.log('[PDF] Canvas:', { width: canvas.width, height: canvas.height })
-
-    const pdf = new jsPDF({
-      unit: 'mm',
-      format: 'a4',
-      orientation: 'portrait',
-      compress: true,
-    })
-
-    const imgWidth = A4_WIDTH_MM
-    const imgHeight = (canvas.height * imgWidth) / canvas.width
-    const pageHeight = A4_HEIGHT_MM
-    let remainingHeight = imgHeight
-    let position = 0
-
-    const imgData = canvas.toDataURL('image/jpeg', 0.92)
-
-    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight)
-    remainingHeight -= pageHeight
-
-    while (remainingHeight > 0) {
-      pdf.addPage()
-      position -= pageHeight
-      pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight)
-      remainingHeight -= pageHeight
-    }
-
-    pdf.save(safeFilename)
-
-    console.log('[PDF] Saved:', safeFilename)
-  } catch (error) {
-    console.error('[PDF] Failed:', error)
-    throw error
-  } finally {
-    await yieldToMain()
-  }
+  // Clean up after print dialog closes
+  setTimeout(() => {
+    document.body.classList.remove('printing')
+    delete document.body.dataset.pdfFilename
+  }, 1000)
 }
