@@ -1,4 +1,4 @@
-import { FileText, Menu, X } from 'lucide-react'
+import { FileText, Menu, X, FileCheck } from 'lucide-react'
 import { useState } from 'react'
 
 import Button from './Button'
@@ -16,7 +16,6 @@ function Navbar({ onCreateResume }: NavbarProps) {
       <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-6 lg:px-8">
 
         {/* Logo */}
-
         <button
           onClick={() => window.scrollTo({
             top: 0,
@@ -34,7 +33,6 @@ function Navbar({ onCreateResume }: NavbarProps) {
         </button>
 
         {/* Desktop navigation */}
-
         <nav className="hidden items-center gap-8 md:flex">
 
           <a
@@ -58,10 +56,16 @@ function Navbar({ onCreateResume }: NavbarProps) {
             How it works
           </a>
 
+          <a
+            href="/letter-builder"
+            className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
+          >
+            Application Letter
+          </a>
+
         </nav>
 
         {/* Desktop CTA */}
-
         <div className="hidden md:block">
           <Button
             size="sm"
@@ -69,10 +73,19 @@ function Navbar({ onCreateResume }: NavbarProps) {
           >
             Create Resume
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              window.location.href = '/letter-builder'
+            }}
+          >
+            <FileCheck size={14} />
+            Create Letter
+          </Button>
         </div>
 
         {/* Mobile menu button */}
-
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
           className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 md:hidden"
@@ -88,7 +101,6 @@ function Navbar({ onCreateResume }: NavbarProps) {
       </div>
 
       {/* Mobile menu */}
-
       {mobileOpen && (
         <div className="border-t border-slate-200 bg-white px-6 py-5 md:hidden">
 
@@ -118,6 +130,14 @@ function Navbar({ onCreateResume }: NavbarProps) {
               How it works
             </a>
 
+            <a
+              href="/letter-builder"
+              onClick={() => setMobileOpen(false)}
+              className="py-2 text-sm font-medium text-slate-700"
+            >
+              Application Letter
+            </a>
+
             <Button
               onClick={() => {
                 setMobileOpen(false)
@@ -126,12 +146,21 @@ function Navbar({ onCreateResume }: NavbarProps) {
             >
               Create Resume
             </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setMobileOpen(false)
+                window.location.href = '/letter-builder'
+              }}
+            >
+              <FileCheck size={14} />
+              Create Letter
+            </Button>
 
           </nav>
 
         </div>
       )}
-
     </header>
   )
 }
