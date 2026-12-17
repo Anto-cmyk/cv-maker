@@ -65,37 +65,18 @@ const yieldToMain = (): Promise<void> =>
 const A4_WIDTH_MM = 210
 const A4_HEIGHT_MM = 297
 
-const convertOklch = (value: string): string => {
-  if (!value || !value.includes('oklch(')) {
-    return value
-  }
+const renderToCanvas = async (element: HTMLElement): Promise<HTMLCanvasElement> => {
+  console.log('[PDF] Cloning element for PDF rendering...')
 
-  const temp = document.createElement('div')
-  temp.style.position = 'absolute'
-  temp.style.visibility = 'hidden'
-  temp.style.pointerEvents = 'none'
-  temp.style.width = '0'
-  temp.style.height = '0'
+  // Clone the element so we don't modify the live preview.
+  const clone = element.cloneNode(true) as HTMLElement
 
-  document.body.appendChild(temp)
+  // Remove any existing pdf clone IDs to avoid conflicts.
+  clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
+  clone.id = 'letter-pdf-clone'
 
-  try {
-    temp.style.color = value
-    const computed = window.getComputedStyle(temp).color
-
-    if (computed && !computed.includes('oklch')) {
-      return computed
-    }
-  } catch {
-    // Ignore conversion errors.
-  } finally {
-    temp.remove()
-  }
-
-  return value
-}
-
-const normalizeColors = (element: HTMLElement): void => {
+  // Bake computed styles as inline styles so html2canvas doesn't need to
+  // parse CSS classes that contain oklch() values (unsupported by html2canvas).
   const walk = (node: HTMLElement): void => {
     const computed = window.getComputedStyle(node)
     const style = node.style
@@ -114,10 +95,81 @@ const normalizeColors = (element: HTMLElement): void => {
 
     colorProperties.forEach((prop) => {
       const value = computed[prop as keyof CSSStyleDeclaration] as string
-      if (value && value.includes('oklch(')) {
-        const converted = convertOklch(value)
+      if (value && value !== 'unset' && value !== 'initial' && value !== 'inherit') {
         try {
-          ;(style as unknown as Record<string, string>)[prop] = converted
+          ;(style as unknown as Record<string, string>)[prop] = value
+        } catch {
+          // Ignore unsupported properties.
+        }
+      }
+    })
+
+    // Layout properties to preserve positioning.
+    const layoutProperties = [
+      'display',
+      'flexDirection',
+      'flexWrap',
+      'justifyContent',
+      'alignItems',
+      'alignContent',
+      'gap',
+      'columnGap',
+      'rowGap',
+      'gridTemplateColumns',
+      'gridTemplateRows',
+      'marginTop',
+      'marginRight',
+      'marginBottom',
+      'marginLeft',
+      'paddingTop',
+      'paddingRight',
+      'paddingBottom',
+      'paddingLeft',
+      'borderTopWidth',
+      'borderRightWidth',
+      'borderBottomWidth',
+      'borderLeftWidth',
+      'borderTopStyle',
+      'borderRightStyle',
+      'borderBottomStyle',
+      'borderLeftStyle',
+      'borderRadius',
+      'fontFamily',
+      'fontSize',
+      'fontWeight',
+      'fontStyle',
+      'lineHeight',
+      'letterSpacing',
+      'textAlign',
+      'textTransform',
+      'textDecoration',
+      'width',
+      'height',
+      'minWidth',
+      'maxWidth',
+      'minHeight',
+      'maxHeight',
+      'overflow',
+      'visibility',
+      'opacity',
+      'zIndex',
+      'position',
+      'top',
+      'left',
+      'right',
+      'bottom',
+      'boxSizing',
+      'whiteSpace',
+      'textOverflow',
+      'float',
+      'clear',
+    ]
+
+    layoutProperties.forEach((prop) => {
+      const value = computed[prop as keyof CSSStyleDeclaration] as string
+      if (value && value !== 'unset' && value !== 'initial' && value !== 'inherit') {
+        try {
+          ;(style as unknown as Record<string, string>)[prop] = value
         } catch {
           // Ignore unsupported properties.
         }
@@ -127,15 +179,10 @@ const normalizeColors = (element: HTMLElement): void => {
     node.querySelectorAll<HTMLElement>('*').forEach(walk)
   }
 
-  walk(element)
-}
+  walk(clone)
 
-const renderToCanvas = async (element: HTMLElement): Promise<HTMLCanvasElement> => {
-  console.log('[PDF] Normalizing oklch colors...')
-  normalizeColors(element)
-
-  console.log('[PDF] Rendering element to canvas...')
-  const canvas = await html2canvas(element, {
+  console.log('[PDF] Rendering clone to canvas...')
+  const canvas = await html2canvas(clone, {
     scale: 1,
     useCORS: true,
     allowTaint: true,
