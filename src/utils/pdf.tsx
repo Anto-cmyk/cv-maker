@@ -7,47 +7,6 @@ interface DownloadResumePDFOptions {
   fileName?: string
 }
 
-const replaceOklch = (value: string): string => {
-  if (!value || !value.includes('oklch(')) {
-    return value
-  }
-
-  const temp = document.createElement('div')
-  temp.style.position = 'absolute'
-  temp.style.visibility = 'hidden'
-  temp.style.pointerEvents = 'none'
-  temp.style.width = '0'
-  temp.style.height = '0'
-
-  document.body.appendChild(temp)
-
-  try {
-    // Apply to all color-relevant properties
-    temp.style.color = value
-    temp.style.backgroundColor = value
-    temp.style.borderColor = value
-
-    const convertedColor =
-      window.getComputedStyle(temp).color
-
-    if (
-      convertedColor &&
-      !convertedColor.includes('oklch')
-    ) {
-      return convertedColor
-    }
-  } catch {
-    // Ignore conversion errors.
-  } finally {
-    temp.remove()
-  }
-
-  return value
-}
-
-/**
- * Wait for all fonts to load before rendering.
- */
 const waitForFonts = async (): Promise<void> => {
   if (document.fonts && 'ready' in document.fonts) {
     try {
@@ -84,107 +43,21 @@ const waitForImages = async (element: HTMLElement): Promise<void> => {
   )
 }
 
+/**
+ * Yield to the main thread so the UI stays responsive.
+ */
+const yieldToMain = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => resolve()))
+
 const createPdfClone = (source: HTMLElement): HTMLElement => {
   const clone = source.cloneNode(true) as HTMLElement
 
   clone.id = 'resume-pdf-clone'
   clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
 
-  // Copy computed visual properties from source elements to the clone,
-  // but EXCLUDE layout properties we set explicitly for A4 sizing below.
-  const sourceElements = [
-    source,
-    ...Array.from(source.querySelectorAll<HTMLElement>('*')),
-  ]
-
-  const cloneElements = [
-    clone,
-    ...Array.from(clone.querySelectorAll<HTMLElement>('*')),
-  ]
-
-  const properties = [
-    'color',
-    'borderTopColor',
-    'borderRightColor',
-    'borderBottomColor',
-    'borderLeftColor',
-    'outlineColor',
-    'textDecorationColor',
-    'fontFamily',
-    'fontSize',
-    'fontWeight',
-    'fontStyle',
-    'lineHeight',
-    'letterSpacing',
-    'textAlign',
-    'textTransform',
-    'textDecoration',
-    'paddingTop',
-    'paddingRight',
-    'paddingBottom',
-    'paddingLeft',
-    'marginTop',
-    'marginRight',
-    'marginBottom',
-    'marginLeft',
-    'display',
-    'flexDirection',
-    'flexWrap',
-    'justifyContent',
-    'alignItems',
-    'alignContent',
-    'gap',
-    'columnGap',
-    'rowGap',
-    'gridTemplateColumns',
-    'gridTemplateRows',
-    'borderTopWidth',
-    'borderRightWidth',
-    'borderBottomWidth',
-    'borderLeftWidth',
-    'borderTopStyle',
-    'borderRightStyle',
-    'borderBottomStyle',
-    'borderLeftStyle',
-    'borderRadius',
-    'boxSizing',
-    'whiteSpace',
-    'textOverflow',
-  ] as const
-
-  cloneElements.forEach((cloneElement, index) => {
-    const sourceElement = sourceElements[index]
-
-    if (!sourceElement) {
-      return
-    }
-
-    const computed = window.getComputedStyle(sourceElement)
-
-    properties.forEach((property) => {
-      let value = computed[property]
-
-      if (!value) {
-        return
-      }
-
-      value = replaceOklch(value)
-
-      if (value.includes('oklch(')) {
-        return
-      }
-
-      try {
-        ;(cloneElement.style as unknown as Record<string, string>)[property] = value
-      } catch {
-        // Ignore unsupported properties.
-      }
-    })
-  })
-
-  // Set A4-critical styles AFTER computed styles so they cannot be overridden.
-  clone.style.position = 'fixed'
-  clone.style.left = '0'
+  // Position the clone off-screen so it does not cover the live UI.
+  clone.style.position = 'absolute'
+  clone.style.left = '-9999px'
   clone.style.top = '0'
   clone.style.width = '210mm'
   clone.style.maxWidth = '210mm'
@@ -193,7 +66,9 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
   clone.style.overflow = 'visible'
   clone.style.backgroundColor = '#ffffff'
   clone.style.color = '#000000'
-  clone.style.zIndex = '9999'
+  clone.style.zIndex = '-1'
+  clone.style.pointerEvents = 'none'
+  clone.style.visibility = 'visible'
 
   document.body.appendChild(clone)
 
@@ -201,8 +76,7 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
 }
 
 /**
- * Inject a print stylesheet into the clone for page-break handling
- * and A4 page sizing.
+ * Inject print styles into the clone for A4 page sizing and breaks.
  */
 const injectPrintStyles = (clone: HTMLElement): void => {
   const style = document.createElement('style')
@@ -221,7 +95,6 @@ const injectPrintStyles = (clone: HTMLElement): void => {
       background: #ffffff !important;
     }
 
-    /* Page-break control for sections */
     .resume-section,
     [data-pdf-section] {
       break-inside: auto !important;
@@ -246,24 +119,21 @@ const injectPrintStyles = (clone: HTMLElement): void => {
       page-break-after: avoid !important;
     }
 
-    /* Avoid orphans/widows in text */
     p, li, h1, h2, h3, h4, h5, h6 {
       orphans: 2;
       widows: 2;
     }
 
-    /* Ensure images don't overflow */
     img {
       max-width: 100%;
       height: auto;
     }
 
-    /* Links keep their color in print */
     a {
       color: inherit;
       text-decoration: none;
     }
-  `;
+  `
   clone.insertBefore(style, clone.firstChild)
 }
 
@@ -282,14 +152,10 @@ export const downloadResumePDF = async ({
 
   let safeFilename = fileName.trim()
 
-  safeFilename = safeFilename.replace(
-    /[<>:"/\\|?*]+/g,
-    ''
-  )
+  safeFilename = safeFilename.replace(/[<>:"/\\|?*]+/g, '')
 
   if (!safeFilename) {
     const fullName = resume.personal.fullName?.trim()
-
     safeFilename = fullName
       ? fullName.replace(/[<>:"/\\|?*]+/g, '')
       : 'resume'
@@ -299,45 +165,38 @@ export const downloadResumePDF = async ({
     safeFilename += '.pdf'
   }
 
-  console.log('Generating HTML PDF:', {
-    filename: safeFilename,
-    template: selectedTemplate,
-  })
+  console.log('Generating HTML PDF:', { filename: safeFilename, template: selectedTemplate })
 
   // Wait for fonts and images before cloning.
   await waitForFonts()
   await waitForImages(preview)
+  await yieldToMain()
 
   let pdfClone: HTMLElement | null = null
 
   try {
     pdfClone = createPdfClone(preview)
-
-    // Inject print CSS into the clone for page-break handling.
     injectPrintStyles(pdfClone)
 
     // Allow the browser to paint the clone with styles applied.
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          resolve()
-        })
-      })
-    })
+    await yieldToMain()
+    await yieldToMain()
 
     const options = {
       margin: 0,
       filename: safeFilename,
       image: {
         type: 'jpeg' as const,
-        quality: 0.98,
+        quality: 0.92,
       },
       html2canvas: {
-        scale: 2,
+        scale: 1.5,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
+        windowWidth: 210 * 3.78, // 210mm in px at 96dpi
+        windowHeight: 297 * 3.78,
       },
       jsPDF: {
         unit: 'mm',
@@ -355,20 +214,15 @@ export const downloadResumePDF = async ({
       .from(pdfClone)
       .save()
 
-    console.log(
-      'PDF generated successfully:',
-      safeFilename
-    )
+    console.log('PDF generated successfully:', safeFilename)
   } catch (error) {
-    console.error(
-      'Failed to generate HTML PDF:',
-      error
-    )
-
+    console.error('Failed to generate HTML PDF:', error)
     throw error
   } finally {
     if (pdfClone) {
       pdfClone.remove()
+      pdfClone = null
     }
+    await yieldToMain()
   }
 }
