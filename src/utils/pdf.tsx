@@ -62,76 +62,8 @@ const waitForImages = async (element: HTMLElement): Promise<void> => {
 const yieldToMain = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()))
 
-const withTimeout = (
-  promise: Promise<unknown>,
-  ms: number,
-  message: string
-): Promise<unknown> =>
-  Promise.race([
-    promise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(message)), ms)
-    ),
-  ])
-
 const A4_WIDTH_MM = 210
 const A4_HEIGHT_MM = 297
-
-/**
- * Render the preview element to a canvas using html2canvas.
- * The element is rendered in place (no cloning/repositioning) so html2canvas
- * gets accurate bounding rect coordinates.
- */
-const renderToCanvas = async (element: HTMLElement): Promise<HTMLCanvasElement> => {
-  console.log('Rendering element to canvas...')
-
-  const canvas = (await withTimeout(
-    html2canvas(element, {
-      scale: 1.5,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#ffffff',
-      logging: false,
-      width: element.scrollWidth,
-      height: element.scrollHeight,
-    }),
-    30000,
-    'html2canvas rendering timed out'
-  )) as HTMLCanvasElement
-
-  console.log('Canvas rendered:', { width: canvas.width, height: canvas.height })
-  return canvas
-}
-
-/**
- * Convert a tall canvas into multiple A4 pages and add them to a PDF.
- */
-const addCanvasToPDF = (
-  pdf: jsPDF,
-  canvas: HTMLCanvasElement,
-  imgType: 'JPEG' | 'PNG' = 'JPEG',
-  quality = 0.92
-): void => {
-  const imgWidth = A4_WIDTH_MM
-  const imgHeight = (canvas.height * imgWidth) / canvas.width
-  const pageHeight = A4_HEIGHT_MM
-  let remainingHeight = imgHeight
-  let position = 0
-
-  const imgData = canvas.toDataURL(`image/${imgType.toLowerCase()}`, quality)
-
-  // First page
-  pdf.addImage(imgData, imgType, 0, position, imgWidth, imgHeight)
-  remainingHeight -= pageHeight
-
-  // Additional pages
-  while (remainingHeight > 0) {
-    pdf.addPage()
-    position -= pageHeight
-    pdf.addImage(imgData, imgType, 0, position, imgWidth, imgHeight)
-    remainingHeight -= pageHeight
-  }
-}
 
 export const downloadResumePDF = async ({
   resume,
@@ -161,15 +93,27 @@ export const downloadResumePDF = async ({
     safeFilename += '.pdf'
   }
 
-  console.log('Generating PDF:', { filename: safeFilename, template: selectedTemplate })
+  console.log('[PDF] Generating PDF:', { filename: safeFilename, template: selectedTemplate })
 
-  // Wait for fonts and images before rendering.
-  await withTimeout(waitForFonts(), 5000, 'Font loading timed out')
-  await withTimeout(waitForImages(preview), 10000, 'Image loading timed out')
+  await waitForFonts()
+  await waitForImages(preview)
   await yieldToMain()
 
   try {
-    const canvas = await renderToCanvas(preview)
+    console.log('[PDF] Rendering to canvas...')
+    const canvas = await html2canvas(preview, {
+      scale: 1,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#ffffff',
+      logging: false,
+    })
+
+    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+      throw new Error('html2canvas produced an empty canvas')
+    }
+
+    console.log('[PDF] Canvas:', { width: canvas.width, height: canvas.height })
 
     const pdf = new jsPDF({
       unit: 'mm',
@@ -178,13 +122,29 @@ export const downloadResumePDF = async ({
       compress: true,
     })
 
-    addCanvasToPDF(pdf, canvas, 'JPEG', 0.92)
+    const imgWidth = A4_WIDTH_MM
+    const imgHeight = (canvas.height * imgWidth) / canvas.width
+    const pageHeight = A4_HEIGHT_MM
+    let remainingHeight = imgHeight
+    let position = 0
+
+    const imgData = canvas.toDataURL('image/jpeg', 0.92)
+
+    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight)
+    remainingHeight -= pageHeight
+
+    while (remainingHeight > 0) {
+      pdf.addPage()
+      position -= pageHeight
+      pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight)
+      remainingHeight -= pageHeight
+    }
 
     pdf.save(safeFilename)
 
-    console.log('PDF saved successfully:', safeFilename)
+    console.log('[PDF] Saved:', safeFilename)
   } catch (error) {
-    console.error('Failed to generate PDF:', error)
+    console.error('[PDF] Failed:', error)
     throw error
   } finally {
     await yieldToMain()
