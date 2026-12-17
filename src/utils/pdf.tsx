@@ -1,4 +1,5 @@
-import html2pdf from 'html2pdf.js'
+import html2canvas from 'html2canvas'
+import jsPDF from 'jspdf'
 import type { ResumeData } from '../types/resume'
 
 interface DownloadResumePDFOptions {
@@ -73,93 +74,63 @@ const withTimeout = (
     ),
   ])
 
-const createPdfClone = (source: HTMLElement): HTMLElement => {
-  const clone = source.cloneNode(true) as HTMLElement
+const A4_WIDTH_MM = 210
+const A4_HEIGHT_MM = 297
 
-  clone.id = 'resume-pdf-clone'
-  clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
+/**
+ * Render the preview element to a canvas using html2canvas.
+ * The element is rendered in place (no cloning/repositioning) so html2canvas
+ * gets accurate bounding rect coordinates.
+ */
+const renderToCanvas = async (element: HTMLElement): Promise<HTMLCanvasElement> => {
+  console.log('Rendering element to canvas...')
 
-  // Keep the clone in the viewport so html2canvas can render it properly,
-  // but make it non-interactive so it does not block user actions.
-  clone.style.position = 'fixed'
-  clone.style.top = '0'
-  clone.style.left = '0'
-  clone.style.width = '210mm'
-  clone.style.maxWidth = '210mm'
-  clone.style.minWidth = '210mm'
-  clone.style.height = 'auto'
-  clone.style.overflow = 'visible'
-  clone.style.backgroundColor = '#ffffff'
-  clone.style.color = '#000000'
-  clone.style.zIndex = '-1'
-  clone.style.pointerEvents = 'none'
-  clone.style.visibility = 'visible'
+  const canvas = (await withTimeout(
+    html2canvas(element, {
+      scale: 1.5,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#ffffff',
+      logging: false,
+      width: element.scrollWidth,
+      height: element.scrollHeight,
+    }),
+    30000,
+    'html2canvas rendering timed out'
+  )) as HTMLCanvasElement
 
-  document.body.appendChild(clone)
-
-  return clone
+  console.log('Canvas rendered:', { width: canvas.width, height: canvas.height })
+  return canvas
 }
 
 /**
- * Inject print styles into the clone for A4 page sizing and breaks.
+ * Convert a tall canvas into multiple A4 pages and add them to a PDF.
  */
-const injectPrintStyles = (clone: HTMLElement): void => {
-  const style = document.createElement('style')
-  style.textContent = `
-    @page {
-      size: A4;
-      margin: 0;
-    }
+const addCanvasToPDF = (
+  pdf: jsPDF,
+  canvas: HTMLCanvasElement,
+  imgType: 'JPEG' | 'PNG' = 'JPEG',
+  quality = 0.92
+): void => {
+  const imgWidth = A4_WIDTH_MM
+  const imgHeight = (canvas.height * imgWidth) / canvas.width
+  const pageHeight = A4_HEIGHT_MM
+  let remainingHeight = imgHeight
+  let position = 0
 
-    #resume-pdf-clone {
-      width: 210mm !important;
-      min-width: 210mm !important;
-      max-width: 210mm !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      background: #ffffff !important;
-    }
+  const imgData = canvas.toDataURL(`image/${imgType.toLowerCase()}`, quality)
 
-    .resume-section,
-    [data-pdf-section] {
-      break-inside: auto !important;
-      page-break-inside: auto !important;
-    }
+  // First page
+  pdf.addImage(imgData, imgType, 0, position, imgWidth, imgHeight)
+  remainingHeight -= pageHeight
 
-    .resume-section-title,
-    [data-pdf-section-title] {
-      break-after: avoid !important;
-      page-break-after: avoid !important;
-    }
-
-    .resume-entry,
-    [data-pdf-entry] {
-      break-inside: avoid !important;
-      page-break-inside: avoid !important;
-    }
-
-    .resume-entry-title,
-    [data-pdf-entry-title] {
-      break-after: avoid !important;
-      page-break-after: avoid !important;
-    }
-
-    p, li, h1, h2, h3, h4, h5, h6 {
-      orphans: 2;
-      widows: 2;
-    }
-
-    img {
-      max-width: 100%;
-      height: auto;
-    }
-
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-  `
-  clone.insertBefore(style, clone.firstChild)
+  // Additional pages
+  while (remainingHeight > 0) {
+    pdf.addPage()
+    position -= pageHeight
+    pdf.addImage(imgData, imgType, 0, position, imgWidth, imgHeight)
+    remainingHeight -= pageHeight
+  }
 }
 
 export const downloadResumePDF = async ({
@@ -190,73 +161,32 @@ export const downloadResumePDF = async ({
     safeFilename += '.pdf'
   }
 
-  console.log('Generating HTML PDF:', {
-    filename: safeFilename,
-    template: selectedTemplate,
-  })
+  console.log('Generating PDF:', { filename: safeFilename, template: selectedTemplate })
 
-  // Wait for fonts and images before cloning.
+  // Wait for fonts and images before rendering.
   await withTimeout(waitForFonts(), 5000, 'Font loading timed out')
   await withTimeout(waitForImages(preview), 10000, 'Image loading timed out')
   await yieldToMain()
 
-  let pdfClone: HTMLElement | null = null
-
   try {
-    console.log('Creating PDF clone...')
-    pdfClone = createPdfClone(preview)
-    injectPrintStyles(pdfClone)
+    const canvas = await renderToCanvas(preview)
 
-    // Allow the browser to paint the clone with styles applied.
-    await yieldToMain()
-    await yieldToMain()
+    const pdf = new jsPDF({
+      unit: 'mm',
+      format: 'a4',
+      orientation: 'portrait',
+      compress: true,
+    })
 
-    const options = {
-      margin: 0,
-      filename: safeFilename,
-      image: {
-        type: 'jpeg' as const,
-        quality: 0.92,
-      },
-      html2canvas: {
-        scale: 1.5,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-        windowWidth: 210 * 3.78, // 210mm in px at 96dpi
-        windowHeight: 297 * 3.78,
-      },
-      jsPDF: {
-        unit: 'mm',
-        format: 'a4',
-        orientation: 'portrait' as const,
-        compress: true,
-      },
-      pagebreak: {
-        mode: ['css'],
-      },
-    }
+    addCanvasToPDF(pdf, canvas, 'JPEG', 0.92)
 
-    console.log('Rendering PDF with html2pdf...')
-    await withTimeout(
-      html2pdf()
-        .set(options)
-        .from(pdfClone)
-        .save(),
-      30000,
-      'PDF rendering timed out'
-    )
+    pdf.save(safeFilename)
 
-    console.log('PDF generated successfully:', safeFilename)
+    console.log('PDF saved successfully:', safeFilename)
   } catch (error) {
-    console.error('Failed to generate HTML PDF:', error)
+    console.error('Failed to generate PDF:', error)
     throw error
   } finally {
-    if (pdfClone) {
-      pdfClone.remove()
-      pdfClone = null
-    }
     await yieldToMain()
   }
 }
