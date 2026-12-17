@@ -183,7 +183,7 @@ const createPdfClone = (source: HTMLElement): HTMLElement => {
   })
 
   // Set A4-critical styles AFTER computed styles so they cannot be overridden.
-  clone.style.position = 'absolute'
+  clone.style.position = 'fixed'
   clone.style.left = '0'
   clone.style.top = '0'
   clone.style.width = '210mm'
@@ -338,8 +338,6 @@ export const downloadResumePDF = async ({
         allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
-        width: 794,
-        windowWidth: 794,
       },
       jsPDF: {
         unit: 'mm',
@@ -348,7 +346,7 @@ export const downloadResumePDF = async ({
         compress: true,
       },
       pagebreak: {
-        mode: ['css', 'legacy'],
+        mode: ['css'],
       },
     }
 
